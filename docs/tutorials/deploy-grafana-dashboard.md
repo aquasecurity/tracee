@@ -39,7 +39,7 @@ Alternative, on a MacBook it is possible to use Vagrant with Parallels as detail
 
 - [Tracee](https://github.com/aquasecurity/tracee/)
 - [Prometheus](https://prometheus.io/download/)
-- [Grafana](https://grafana.com/docs/grafana/latest/getting-started/getting-started)
+- [Grafana](https://grafana.com/docs/grafana/latest/fundamentals/getting-started/first-dashboards)
 
 ### Run Tracee with Metrics Enabled -- The Docker Command
 
