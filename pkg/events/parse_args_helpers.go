@@ -14,179 +14,259 @@ import (
 // Protobuf event parsing helper functions
 // These work with pb.EventValue and modify the Value oneof field in-place
 
-func parseDirfdAt(ev *pb.EventValue, dirfd uint64) {
-	if int32(dirfd) == unix.AT_FDCWD {
-		ev.Value = &pb.EventValue_Str{Str: "AT_FDCWD"}
+func setEventValueString(ev *pb.EventValue, value string) {
+	ev.Value = &pb.EventValue_Str{Str: value}
+}
+
+func setEventValueInt32(ev *pb.EventValue, value int32) {
+	setEventValueString(ev, strconv.FormatInt(int64(value), 10))
+}
+
+func setEventValueInt64(ev *pb.EventValue, value int64) {
+	setEventValueString(ev, strconv.FormatInt(value, 10))
+}
+
+func parseDirfdAt(ev *pb.EventValue, dirfd int32) {
+	if dirfd == unix.AT_FDCWD {
+		setEventValueString(ev, "AT_FDCWD")
 	}
 }
 
 func parseMMapProt(ev *pb.EventValue, prot uint64) {
 	mmapProtArgument := parsers.ParseMmapProt(prot)
-	ev.Value = &pb.EventValue_Str{Str: mmapProtArgument.String()}
+	setEventValueString(ev, mmapProtArgument.String())
 }
 
-func parseSocketDomainArgument(ev *pb.EventValue, domain uint64) {
-	socketDomainArgument, err := parsers.ParseSocketDomainArgument(domain)
-	if err != nil {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(domain, 10)}
+func parseMMapProtSigned(ev *pb.EventValue, prot int32) {
+	if prot < 0 {
+		setEventValueInt32(ev, prot)
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: socketDomainArgument}
+	parseMMapProt(ev, uint64(prot))
 }
 
-func parseSocketType(ev *pb.EventValue, typ uint64) {
-	socketTypeArgument, err := parsers.ParseSocketType(typ)
-	if err != nil {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(typ, 10)}
+func parseSocketDomainArgument(ev *pb.EventValue, domain int32) {
+	if domain < 0 {
+		setEventValueInt32(ev, domain)
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: socketTypeArgument.String()}
+	socketDomainArgument, err := parsers.ParseSocketDomainArgument(uint64(domain))
+	if err != nil {
+		setEventValueInt32(ev, domain)
+		return
+	}
+	setEventValueString(ev, socketDomainArgument)
+}
+
+func parseSocketType(ev *pb.EventValue, typ int32) {
+	if typ < 0 {
+		setEventValueInt32(ev, typ)
+		return
+	}
+	socketTypeArgument, err := parsers.ParseSocketType(uint64(typ))
+	if err != nil {
+		setEventValueInt32(ev, typ)
+		return
+	}
+	setEventValueString(ev, socketTypeArgument.String())
 }
 
 func parseInodeMode(ev *pb.EventValue, mode uint64) {
 	inodeModeArgument, err := parsers.ParseInodeMode(mode)
 	if err != nil {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(mode, 10)}
+		setEventValueString(ev, strconv.FormatUint(mode, 10))
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: inodeModeArgument.String()}
+	setEventValueString(ev, inodeModeArgument.String())
 }
 
-func parseBPFProgType(ev *pb.EventValue, progType uint64) {
-	bpfProgTypeArgument, err := parsers.ParseBPFProgType(progType)
-	if err != nil {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(progType, 10)}
+func parseBPFProgType(ev *pb.EventValue, progType int32) {
+	if progType < 0 {
+		setEventValueInt32(ev, progType)
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: bpfProgTypeArgument.String()}
+	bpfProgTypeArgument, err := parsers.ParseBPFProgType(uint64(progType))
+	if err != nil {
+		setEventValueInt32(ev, progType)
+		return
+	}
+	setEventValueString(ev, bpfProgTypeArgument.String())
 }
 
-func parseCapability(ev *pb.EventValue, capability uint64) {
-	capabilityFlagArgument, err := parsers.ParseCapability(capability)
-	if err != nil {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(capability, 10)}
+func parseCapability(ev *pb.EventValue, capability int32) {
+	if capability < 0 {
+		setEventValueInt32(ev, capability)
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: capabilityFlagArgument}
+	capabilityFlagArgument, err := parsers.ParseCapability(uint64(capability))
+	if err != nil {
+		setEventValueInt32(ev, capability)
+		return
+	}
+	setEventValueString(ev, capabilityFlagArgument)
 }
 
 func parseMemProtAlert(ev *pb.EventValue, alert uint32) {
-	ev.Value = &pb.EventValue_Str{Str: trace.MemProtAlert(alert).String()}
+	setEventValueString(ev, trace.MemProtAlert(alert).String())
 }
 
 func parseSyscall(ev *pb.EventValue, id int32) {
 	def, ok := CoreEvents[ID(id)]
 	if !ok || !def.IsSyscall() {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatInt(int64(id), 10)}
+		setEventValueInt32(ev, id)
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: def.GetName()}
+	setEventValueString(ev, def.GetName())
 }
 
-func parsePtraceRequestArgument(ev *pb.EventValue, req uint64) {
-	ptraceRequestArgument, err := parsers.ParsePtraceRequestArgument(req)
-	if err != nil {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(req, 10)}
+func parsePtraceRequestArgument(ev *pb.EventValue, req int64) {
+	if req < 0 {
+		setEventValueInt64(ev, req)
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: ptraceRequestArgument}
+	ptraceRequestArgument, err := parsers.ParsePtraceRequestArgument(uint64(req))
+	if err != nil {
+		setEventValueInt64(ev, req)
+		return
+	}
+	setEventValueString(ev, ptraceRequestArgument)
 }
 
-func parsePrctlOption(ev *pb.EventValue, option uint64) {
-	prctlOptionArgument, err := parsers.ParsePrctlOption(option)
-	if err != nil {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(option, 10)}
+func parsePrctlOption(ev *pb.EventValue, option int32) {
+	if option < 0 {
+		setEventValueInt32(ev, option)
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: prctlOptionArgument}
+	prctlOptionArgument, err := parsers.ParsePrctlOption(uint64(option))
+	if err != nil {
+		setEventValueInt32(ev, option)
+		return
+	}
+	setEventValueString(ev, prctlOptionArgument)
 }
 
-func parseSocketcallCall(ev *pb.EventValue, call uint64) {
-	socketCallArgument, err := parsers.ParseSocketcallCall(call)
-	if err != nil {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(call, 10)}
+func parseSocketcallCall(ev *pb.EventValue, call int32) {
+	if call < 0 {
+		setEventValueInt32(ev, call)
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: socketCallArgument}
+	socketCallArgument, err := parsers.ParseSocketcallCall(uint64(call))
+	if err != nil {
+		setEventValueInt32(ev, call)
+		return
+	}
+	setEventValueString(ev, socketCallArgument)
 }
 
-func parseAccessMode(ev *pb.EventValue, mode uint64) {
-	accessModeArgument, err := parsers.ParseAccessMode(mode)
-	if err != nil {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(mode, 10)}
+func parseAccessMode(ev *pb.EventValue, mode int32) {
+	if mode < 0 {
+		setEventValueInt32(ev, mode)
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: accessModeArgument}
+	accessModeArgument, err := parsers.ParseAccessMode(uint64(mode))
+	if err != nil {
+		setEventValueInt32(ev, mode)
+		return
+	}
+	setEventValueString(ev, accessModeArgument)
 }
 
-func parseFaccessatFlag(ev *pb.EventValue, flags uint64) {
-	faccessatFlagArgument, err := parsers.ParseFaccessatFlag(flags)
-	if err != nil {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(flags, 10)}
+func parseFaccessatFlag(ev *pb.EventValue, flags int32) {
+	if flags < 0 {
+		setEventValueInt32(ev, flags)
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: faccessatFlagArgument}
+	faccessatFlagArgument, err := parsers.ParseFaccessatFlag(uint64(flags))
+	if err != nil {
+		setEventValueInt32(ev, flags)
+		return
+	}
+	setEventValueString(ev, faccessatFlagArgument)
 }
 
-func parseFchmodatFlag(ev *pb.EventValue, flags uint64) {
-	fchmodatFlagArgument, err := parsers.ParseFchmodatFlag(flags)
-	if err != nil {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(flags, 10)}
+func parseFchmodatFlag(ev *pb.EventValue, flags int32) {
+	if flags < 0 {
+		setEventValueInt32(ev, flags)
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: fchmodatFlagArgument}
+	fchmodatFlagArgument, err := parsers.ParseFchmodatFlag(uint64(flags))
+	if err != nil {
+		setEventValueInt32(ev, flags)
+		return
+	}
+	setEventValueString(ev, fchmodatFlagArgument)
 }
 
-func parseExecveatFlag(ev *pb.EventValue, flags uint64) {
-	execFlagArgument, err := parsers.ParseExecveatFlag(flags)
-	if err != nil {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(flags, 10)}
+func parseExecveatFlag(ev *pb.EventValue, flags int32) {
+	if flags < 0 {
+		setEventValueInt32(ev, flags)
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: execFlagArgument}
+	execFlagArgument, err := parsers.ParseExecveatFlag(uint64(flags))
+	if err != nil {
+		setEventValueInt32(ev, flags)
+		return
+	}
+	setEventValueString(ev, execFlagArgument)
 }
 
-func parseOpenFlagArgument(ev *pb.EventValue, flags uint64) {
-	openFlagArgument, err := parsers.ParseOpenFlagArgument(flags)
-	if err != nil {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(flags, 10)}
+func parseOpenFlagArgument(ev *pb.EventValue, flags int32) {
+	if flags < 0 {
+		setEventValueInt32(ev, flags)
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: openFlagArgument}
+	openFlagArgument, err := parsers.ParseOpenFlagArgument(uint64(flags))
+	if err != nil {
+		setEventValueInt32(ev, flags)
+		return
+	}
+	setEventValueString(ev, openFlagArgument)
 }
 
 func parseCloneFlags(ev *pb.EventValue, flags uint64) {
 	cloneFlagArgument, err := parsers.ParseCloneFlags(flags)
 	if err != nil {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(flags, 10)}
+		setEventValueString(ev, strconv.FormatUint(flags, 10))
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: cloneFlagArgument}
+	setEventValueString(ev, cloneFlagArgument)
 }
 
-func parseBPFCmd(ev *pb.EventValue, cmd uint64) {
-	bpfCommandArgument, err := parsers.ParseBPFCmd(cmd)
-	if err != nil {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(cmd, 10)}
+func parseBPFCmd(ev *pb.EventValue, cmd int32) {
+	if cmd < 0 {
+		setEventValueInt32(ev, cmd)
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: bpfCommandArgument}
+	bpfCommandArgument, err := parsers.ParseBPFCmd(uint64(cmd))
+	if err != nil {
+		setEventValueInt32(ev, cmd)
+		return
+	}
+	setEventValueString(ev, bpfCommandArgument)
 }
 
 func parseKernelReadType(ev *pb.EventValue, readFileId int32) {
-	ev.Value = &pb.EventValue_Str{Str: trace.KernelReadType(readFileId).String()}
+	setEventValueString(ev, trace.KernelReadType(readFileId).String())
 }
 
-func parseSocketLevel(ev *pb.EventValue, level uint64) {
-	socketLevelArgument, err := parsers.ParseSocketLevel(level)
-	if err != nil {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(level, 10)}
+func parseSocketLevel(ev *pb.EventValue, level int32) {
+	if level < 0 {
+		setEventValueInt32(ev, level)
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: socketLevelArgument.String()}
+	socketLevelArgument, err := parsers.ParseSocketLevel(uint64(level))
+	if err != nil {
+		setEventValueInt32(ev, level)
+		return
+	}
+	setEventValueString(ev, socketLevelArgument.String())
 }
 
-func parseGetSocketOption(ev *pb.EventValue, opt uint64, evtID ID) {
+func parseGetSocketOption(ev *pb.EventValue, opt int32, evtID ID) {
+	if opt < 0 {
+		setEventValueInt32(ev, opt)
+		return
+	}
 	var optionNameArgument parsers.SocketOptionArgument
 	var err error
 	if evtID == Getsockopt {
@@ -195,19 +275,19 @@ func parseGetSocketOption(ev *pb.EventValue, opt uint64, evtID ID) {
 		optionNameArgument, err = parsers.ParseSetSocketOption(uint64(opt))
 	}
 	if err == nil {
-		ev.Value = &pb.EventValue_Str{Str: optionNameArgument.String()}
+		setEventValueString(ev, optionNameArgument.String())
 	} else {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(opt, 10)}
+		setEventValueInt32(ev, opt)
 	}
 }
 
 func parseFsNotifyObjType(ev *pb.EventValue, objType uint64) {
 	fsNotifyObjTypeArgument, err := parsers.ParseFsNotifyObjType(objType)
 	if err != nil {
-		ev.Value = &pb.EventValue_Str{Str: strconv.FormatUint(objType, 10)}
+		setEventValueString(ev, strconv.FormatUint(objType, 10))
 		return
 	}
-	ev.Value = &pb.EventValue_Str{Str: fsNotifyObjTypeArgument.String()}
+	setEventValueString(ev, fsNotifyObjTypeArgument.String())
 }
 
 func parseBpfHelpersUsage(ev *pb.EventValue, helpersList []uint64) {
@@ -249,15 +329,27 @@ func parseBpfAttachType(ev *pb.EventValue, attachType int32) {
 		logger.Errorw("Unknown attach_type got from bpf_attach event", "attach_type", attachType)
 	}
 
-	ev.Value = &pb.EventValue_Str{Str: attTypeName}
+	setEventValueString(ev, attTypeName)
 }
 
 func parseMmapFlags(ev *pb.EventValue, flags uint64) {
 	mmapFlagsArgument := parsers.ParseMmapFlags(flags)
-	ev.Value = &pb.EventValue_Str{Str: mmapFlagsArgument.String()}
+	setEventValueString(ev, mmapFlagsArgument.String())
 }
 
-func parseNamespaceType(ev *pb.EventValue, nstype uint64) {
-	namespaceTypeArgument := parsers.ParseNamespaceType(nstype)
-	ev.Value = &pb.EventValue_Str{Str: namespaceTypeArgument.String()}
+func parseMmapFlagsSigned(ev *pb.EventValue, flags int32) {
+	if flags < 0 {
+		setEventValueInt32(ev, flags)
+		return
+	}
+	parseMmapFlags(ev, uint64(flags))
+}
+
+func parseNamespaceType(ev *pb.EventValue, nstype int32) {
+	if nstype < 0 {
+		setEventValueInt32(ev, nstype)
+		return
+	}
+	namespaceTypeArgument := parsers.ParseNamespaceType(uint64(nstype))
+	setEventValueString(ev, namespaceTypeArgument.String())
 }
