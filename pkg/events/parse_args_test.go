@@ -687,7 +687,7 @@ func TestParsePbDirfdAt(t *testing.T) {
 			Value: &pb.EventValue_Int32{Int32: dirfdVal},
 		}
 
-		parseDirfdAt(field, uint64(dirfdVal))
+		parseDirfdAt(field, dirfdVal)
 
 		strVal, ok := field.Value.(*pb.EventValue_Str)
 		require.True(t, ok, "dirfd should be converted to string")
@@ -700,7 +700,7 @@ func TestParsePbDirfdAt(t *testing.T) {
 			Value: &pb.EventValue_Int32{Int32: 3},
 		}
 
-		parseDirfdAt(field, uint64(3))
+		parseDirfdAt(field, 3)
 
 		// Should remain unchanged (not AT_FDCWD)
 		intVal, ok := field.Value.(*pb.EventValue_Int32)
@@ -709,4 +709,500 @@ func TestParsePbDirfdAt(t *testing.T) {
 	})
 }
 
-// Additional tests can be added for other helper functions as needed
+func parsedString(t *testing.T, data []*pb.EventValue, name string) string {
+	t.Helper()
+
+	field := GetFieldValue(data, name)
+	require.NotNil(t, field)
+	strVal, ok := field.Value.(*pb.EventValue_Str)
+	require.True(t, ok, "%s should be converted to string", name)
+	return strVal.Str
+}
+
+func TestParseDataFieldsSignedArguments(t *testing.T) {
+	t.Parallel()
+
+	t.Run("execveat flags", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			name     string
+			flags    int32
+			expected string
+		}{
+			{name: "zero", flags: 0, expected: ""},
+			{name: "AT_EMPTY_PATH", flags: 0x1000, expected: "AT_EMPTY_PATH"},
+			{name: "AT_SYMLINK_NOFOLLOW|AT_EMPTY_PATH", flags: 0x1100, expected: "AT_SYMLINK_NOFOLLOW|AT_EMPTY_PATH"},
+			{name: "negative flags stay signed", flags: -1, expected: "-1"},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+
+				data := []*pb.EventValue{
+					{Name: "flags", Value: &pb.EventValue_Int32{Int32: tt.flags}},
+				}
+				require.NoError(t, ParseDataFields(data, int(Execveat)))
+				assert.Equal(t, tt.expected, parsedString(t, data, "flags"))
+			})
+		}
+	})
+
+	t.Run("mmap prot and flags", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("valid prot", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "prot", Value: &pb.EventValue_Int32{Int32: 0x3}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Mmap)))
+			assert.Equal(t, "PROT_READ|PROT_WRITE", parsedString(t, data, "prot"))
+		})
+
+		t.Run("prot zero is PROT_NONE", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "prot", Value: &pb.EventValue_Int32{Int32: 0}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Mmap)))
+			assert.Equal(t, "PROT_NONE", parsedString(t, data, "prot"))
+		})
+
+		t.Run("negative prot stays signed", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "prot", Value: &pb.EventValue_Int32{Int32: -1}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Mmap)))
+			assert.Equal(t, "-1", parsedString(t, data, "prot"))
+		})
+
+		t.Run("valid flags", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "flags", Value: &pb.EventValue_Int32{Int32: 0x22}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Mmap)))
+			got := parsedString(t, data, "flags")
+			assert.Contains(t, got, "MAP_PRIVATE")
+			assert.Contains(t, got, "MAP_ANONYMOUS")
+		})
+
+		t.Run("flags zero", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "flags", Value: &pb.EventValue_Int32{Int32: 0}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Mmap)))
+			assert.Equal(t, "", parsedString(t, data, "flags"))
+		})
+
+		t.Run("negative flags stay signed", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "flags", Value: &pb.EventValue_Int32{Int32: -1}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Mmap)))
+			assert.Equal(t, "-1", parsedString(t, data, "flags"))
+		})
+	})
+
+	t.Run("mprotect negative prot stays signed", func(t *testing.T) {
+		t.Parallel()
+
+		data := []*pb.EventValue{
+			{Name: "prot", Value: &pb.EventValue_Int32{Int32: -1}},
+		}
+		require.NoError(t, ParseDataFields(data, int(Mprotect)))
+		assert.Equal(t, "-1", parsedString(t, data, "prot"))
+	})
+
+	t.Run("mem_prot_alert negative prot stays signed", func(t *testing.T) {
+		t.Parallel()
+
+		data := []*pb.EventValue{
+			{Name: "prot", Value: &pb.EventValue_Int32{Int32: -1}},
+			{Name: "prev_prot", Value: &pb.EventValue_Int32{Int32: -1}},
+		}
+		require.NoError(t, ParseDataFields(data, int(MemProtAlert)))
+		assert.Equal(t, "-1", parsedString(t, data, "prot"))
+		assert.Equal(t, "-1", parsedString(t, data, "prev_prot"))
+	})
+
+	t.Run("security_file_mprotect negative prot stays signed", func(t *testing.T) {
+		t.Parallel()
+
+		data := []*pb.EventValue{
+			{Name: "prot", Value: &pb.EventValue_Int32{Int32: -1}},
+			{Name: "prev_prot", Value: &pb.EventValue_Int32{Int32: -1}},
+		}
+		require.NoError(t, ParseDataFields(data, int(SecurityFileMprotect)))
+		assert.Equal(t, "-1", parsedString(t, data, "prot"))
+		assert.Equal(t, "-1", parsedString(t, data, "prev_prot"))
+	})
+
+	t.Run("unsigned mmap prot still parses", func(t *testing.T) {
+		t.Parallel()
+
+		data := []*pb.EventValue{
+			{Name: "prot", Value: &pb.EventValue_UInt64{UInt64: 0x3}},
+		}
+		require.NoError(t, ParseDataFields(data, int(SecurityMmapFile)))
+		assert.Equal(t, "PROT_READ|PROT_WRITE", parsedString(t, data, "prot"))
+	})
+
+	t.Run("cap_capable", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("valid capability", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "cap", Value: &pb.EventValue_Int32{Int32: 21}},
+			}
+			require.NoError(t, ParseDataFields(data, int(CapCapable)))
+			assert.Equal(t, "CAP_SYS_ADMIN", parsedString(t, data, "cap"))
+		})
+
+		t.Run("zero capability", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "cap", Value: &pb.EventValue_Int32{Int32: 0}},
+			}
+			require.NoError(t, ParseDataFields(data, int(CapCapable)))
+			assert.Equal(t, "CAP_CHOWN", parsedString(t, data, "cap"))
+		})
+
+		t.Run("negative capability stays signed", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "cap", Value: &pb.EventValue_Int32{Int32: -1}},
+			}
+			require.NoError(t, ParseDataFields(data, int(CapCapable)))
+			assert.Equal(t, "-1", parsedString(t, data, "cap"))
+		})
+	})
+
+	t.Run("ptrace request", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("valid request", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "request", Value: &pb.EventValue_Int64{Int64: 0}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Ptrace)))
+			assert.Equal(t, "PTRACE_TRACEME", parsedString(t, data, "request"))
+		})
+
+		t.Run("negative request stays signed", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "request", Value: &pb.EventValue_Int64{Int64: -1}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Ptrace)))
+			assert.Equal(t, "-1", parsedString(t, data, "request"))
+		})
+	})
+
+	t.Run("prctl option", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("valid option", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "option", Value: &pb.EventValue_Int32{Int32: 15}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Prctl)))
+			assert.Equal(t, "PR_SET_NAME", parsedString(t, data, "option"))
+		})
+
+		t.Run("negative option stays signed", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "option", Value: &pb.EventValue_Int32{Int32: -1}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Prctl)))
+			assert.Equal(t, "-1", parsedString(t, data, "option"))
+		})
+	})
+
+	t.Run("open flags", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("valid flags", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "flags", Value: &pb.EventValue_Int32{Int32: 0x42}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Open)))
+			got := parsedString(t, data, "flags")
+			assert.Contains(t, got, "O_RDWR")
+			assert.Contains(t, got, "O_CREAT")
+		})
+
+		t.Run("zero flags is O_RDONLY", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "flags", Value: &pb.EventValue_Int32{Int32: 0}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Open)))
+			assert.Equal(t, "O_RDONLY", parsedString(t, data, "flags"))
+		})
+
+		t.Run("negative flags stay signed", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "flags", Value: &pb.EventValue_Int32{Int32: -1}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Open)))
+			assert.Equal(t, "-1", parsedString(t, data, "flags"))
+		})
+	})
+
+	t.Run("access mode", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("valid mode", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "mode", Value: &pb.EventValue_Int32{Int32: 0x6}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Access)))
+			got := parsedString(t, data, "mode")
+			assert.Contains(t, got, "R_OK")
+			assert.Contains(t, got, "W_OK")
+		})
+
+		t.Run("zero mode is F_OK", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "mode", Value: &pb.EventValue_Int32{Int32: 0}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Access)))
+			assert.Equal(t, "F_OK", parsedString(t, data, "mode"))
+		})
+
+		t.Run("negative mode stays signed", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "mode", Value: &pb.EventValue_Int32{Int32: -1}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Access)))
+			assert.Equal(t, "-1", parsedString(t, data, "mode"))
+		})
+	})
+
+	t.Run("faccessat flags", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("valid flags", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "flags", Value: &pb.EventValue_Int32{Int32: 0x100}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Faccessat)))
+			assert.Equal(t, "AT_SYMLINK_NOFOLLOW", parsedString(t, data, "flags"))
+		})
+
+		t.Run("zero flags", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "flags", Value: &pb.EventValue_Int32{Int32: 0}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Faccessat)))
+			assert.Equal(t, "", parsedString(t, data, "flags"))
+		})
+
+		t.Run("negative flags stay signed", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "flags", Value: &pb.EventValue_Int32{Int32: -1}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Faccessat)))
+			assert.Equal(t, "-1", parsedString(t, data, "flags"))
+		})
+	})
+
+	t.Run("fchmodat flags", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("valid flags", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "mode", Value: &pb.EventValue_UInt32{UInt32: 0}},
+				{Name: "flags", Value: &pb.EventValue_Int32{Int32: 0x100}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Fchmodat)))
+			assert.Equal(t, "AT_SYMLINK_NOFOLLOW", parsedString(t, data, "flags"))
+		})
+
+		t.Run("negative flags stay signed", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "flags", Value: &pb.EventValue_Int32{Int32: -1}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Fchmodat)))
+			assert.Equal(t, "-1", parsedString(t, data, "flags"))
+		})
+	})
+
+	t.Run("socket domain and type", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("valid values", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "domain", Value: &pb.EventValue_Int32{Int32: 2}},
+				{Name: "type", Value: &pb.EventValue_Int32{Int32: 1}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Socket)))
+			assert.Equal(t, "AF_INET", parsedString(t, data, "domain"))
+			assert.Contains(t, parsedString(t, data, "type"), "SOCK_STREAM")
+		})
+
+		t.Run("negative values stay signed", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "domain", Value: &pb.EventValue_Int32{Int32: -1}},
+				{Name: "type", Value: &pb.EventValue_Int32{Int32: -1}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Socket)))
+			assert.Equal(t, "-1", parsedString(t, data, "domain"))
+			assert.Equal(t, "-1", parsedString(t, data, "type"))
+		})
+	})
+
+	t.Run("bpf cmd", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("valid cmd", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "cmd", Value: &pb.EventValue_Int32{Int32: 5}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Bpf)))
+			assert.Equal(t, "BPF_PROG_LOAD", parsedString(t, data, "cmd"))
+		})
+
+		t.Run("zero cmd", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "cmd", Value: &pb.EventValue_Int32{Int32: 0}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Bpf)))
+			assert.Equal(t, "BPF_MAP_CREATE", parsedString(t, data, "cmd"))
+		})
+
+		t.Run("negative cmd stays signed", func(t *testing.T) {
+			t.Parallel()
+
+			data := []*pb.EventValue{
+				{Name: "cmd", Value: &pb.EventValue_Int32{Int32: -1}},
+			}
+			require.NoError(t, ParseDataFields(data, int(Bpf)))
+			assert.Equal(t, "-1", parsedString(t, data, "cmd"))
+		})
+	})
+
+	t.Run("setns nstype negative stays signed", func(t *testing.T) {
+		t.Parallel()
+
+		data := []*pb.EventValue{
+			{Name: "nstype", Value: &pb.EventValue_Int32{Int32: -1}},
+		}
+		require.NoError(t, ParseDataFields(data, int(Setns)))
+		assert.Equal(t, "-1", parsedString(t, data, "nstype"))
+	})
+
+	t.Run("socketcall call negative stays signed", func(t *testing.T) {
+		t.Parallel()
+
+		data := []*pb.EventValue{
+			{Name: "call", Value: &pb.EventValue_Int32{Int32: -1}},
+		}
+		require.NoError(t, ParseDataFields(data, int(Socketcall)))
+		assert.Equal(t, "-1", parsedString(t, data, "call"))
+	})
+
+	t.Run("setsockopt level and optname negative stay signed", func(t *testing.T) {
+		t.Parallel()
+
+		data := []*pb.EventValue{
+			{Name: "level", Value: &pb.EventValue_Int32{Int32: -1}},
+			{Name: "optname", Value: &pb.EventValue_Int32{Int32: -1}},
+		}
+		require.NoError(t, ParseDataFields(data, int(Setsockopt)))
+		assert.Equal(t, "-1", parsedString(t, data, "level"))
+		assert.Equal(t, "-1", parsedString(t, data, "optname"))
+	})
+
+	t.Run("bpf prog type negative stays signed", func(t *testing.T) {
+		t.Parallel()
+
+		data := []*pb.EventValue{
+			{Name: "prog_type", Value: &pb.EventValue_Int32{Int32: -1}},
+		}
+		require.NoError(t, ParseDataFields(data, int(BpfAttach)))
+		assert.Equal(t, "-1", parsedString(t, data, "prog_type"))
+	})
+}
+
+func TestParseDataFieldsFDsDirfd(t *testing.T) {
+	t.Parallel()
+
+	pathMap := fdPathMapStub{lookup: func(unsafe.Pointer) ([]byte, error) {
+		return nil, syscall.ENOENT
+	}}
+
+	t.Run("AT_FDCWD", func(t *testing.T) {
+		t.Parallel()
+
+		data := []*pb.EventValue{
+			{Name: "dirfd", Value: &pb.EventValue_Int32{Int32: -100}},
+		}
+		require.NoError(t, ParseDataFieldsFDs(data, 0, 1, 1, pathMap))
+		assert.Equal(t, "AT_FDCWD", parsedString(t, data, "dirfd"))
+	})
+
+	t.Run("regular dirfd stays numeric", func(t *testing.T) {
+		t.Parallel()
+
+		data := []*pb.EventValue{
+			{Name: "dirfd", Value: &pb.EventValue_Int32{Int32: 3}},
+		}
+		require.NoError(t, ParseDataFieldsFDs(data, 0, 1, 1, pathMap))
+		intVal, ok := data[0].Value.(*pb.EventValue_Int32)
+		require.True(t, ok, "dirfd should remain as int32")
+		assert.Equal(t, int32(3), intVal.Int32)
+	})
+}

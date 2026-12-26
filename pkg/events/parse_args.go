@@ -36,12 +36,12 @@ func ParseDataFields(data []*pb.EventValue, eventID int) error {
 		}
 		if protField := GetFieldValue(data, "prot"); protField != nil {
 			if protVal, ok := protField.Value.(*pb.EventValue_Int32); ok {
-				parseMMapProt(protField, uint64(protVal.Int32))
+				parseMMapProtSigned(protField, protVal.Int32)
 			}
 		}
 		if prevProtField := GetFieldValue(data, "prev_prot"); prevProtField != nil {
 			if prevProtVal, ok := prevProtField.Value.(*pb.EventValue_Int32); ok {
-				parseMMapProt(prevProtField, uint64(prevProtVal.Int32))
+				parseMMapProtSigned(prevProtField, prevProtVal.Int32)
 			}
 		}
 	case SysEnter, SysExit:
@@ -53,7 +53,7 @@ func ParseDataFields(data []*pb.EventValue, eventID int) error {
 	case CapCapable:
 		if capField := GetFieldValue(data, "cap"); capField != nil {
 			if capVal, ok := capField.Value.(*pb.EventValue_Int32); ok {
-				parseCapability(capField, uint64(capVal.Int32))
+				parseCapability(capField, capVal.Int32)
 			}
 		}
 	case SecurityMmapFile:
@@ -76,95 +76,95 @@ func ParseDataFields(data []*pb.EventValue, eventID int) error {
 	case Mmap, Mprotect, PkeyMprotect:
 		if protField := GetFieldValue(data, "prot"); protField != nil {
 			if protVal, ok := protField.Value.(*pb.EventValue_Int32); ok {
-				parseMMapProt(protField, uint64(protVal.Int32))
+				parseMMapProtSigned(protField, protVal.Int32)
 			}
 		}
 		// Parse mmap flags for Mmap syscall
 		if evtID == Mmap {
 			if flagsField := GetFieldValue(data, "flags"); flagsField != nil {
 				if flagsVal, ok := flagsField.Value.(*pb.EventValue_Int32); ok {
-					parseMmapFlags(flagsField, uint64(flagsVal.Int32))
+					parseMmapFlagsSigned(flagsField, flagsVal.Int32)
 				}
 			}
 		}
 	case SecurityFileMprotect:
 		if protField := GetFieldValue(data, "prot"); protField != nil {
 			if protVal, ok := protField.Value.(*pb.EventValue_Int32); ok {
-				parseMMapProt(protField, uint64(protVal.Int32))
+				parseMMapProtSigned(protField, protVal.Int32)
 			}
 		}
 		if prevProtField := GetFieldValue(data, "prev_prot"); prevProtField != nil {
 			if prevProtVal, ok := prevProtField.Value.(*pb.EventValue_Int32); ok {
-				parseMMapProt(prevProtField, uint64(prevProtVal.Int32))
+				parseMMapProtSigned(prevProtField, prevProtVal.Int32)
 			}
 		}
 	case Ptrace:
 		if reqField := GetFieldValue(data, "request"); reqField != nil {
 			if reqVal, ok := reqField.Value.(*pb.EventValue_Int64); ok {
-				parsePtraceRequestArgument(reqField, uint64(reqVal.Int64))
+				parsePtraceRequestArgument(reqField, reqVal.Int64)
 			}
 		}
 	case Prctl, SecurityTaskPrctl:
 		if optField := GetFieldValue(data, "option"); optField != nil {
 			if optVal, ok := optField.Value.(*pb.EventValue_Int32); ok {
-				parsePrctlOption(optField, uint64(optVal.Int32))
+				parsePrctlOption(optField, optVal.Int32)
 			}
 		}
 	case Socketcall:
 		if callField := GetFieldValue(data, "call"); callField != nil {
 			if callVal, ok := callField.Value.(*pb.EventValue_Int32); ok {
-				parseSocketcallCall(callField, uint64(callVal.Int32))
+				parseSocketcallCall(callField, callVal.Int32)
 			}
 		}
 	case Socket:
 		if domField := GetFieldValue(data, "domain"); domField != nil {
 			if domVal, ok := domField.Value.(*pb.EventValue_Int32); ok {
-				parseSocketDomainArgument(domField, uint64(domVal.Int32))
+				parseSocketDomainArgument(domField, domVal.Int32)
 			}
 		}
 		if typeField := GetFieldValue(data, "type"); typeField != nil {
 			if typeVal, ok := typeField.Value.(*pb.EventValue_Int32); ok {
-				parseSocketType(typeField, uint64(typeVal.Int32))
+				parseSocketType(typeField, typeVal.Int32)
 			}
 		}
 	case SecuritySocketCreate, SecuritySocketConnect:
 		if domField := GetFieldValue(data, "family"); domField != nil {
 			if domVal, ok := domField.Value.(*pb.EventValue_Int32); ok {
-				parseSocketDomainArgument(domField, uint64(domVal.Int32))
+				parseSocketDomainArgument(domField, domVal.Int32)
 			}
 		}
 		if typeField := GetFieldValue(data, "type"); typeField != nil {
 			if typeVal, ok := typeField.Value.(*pb.EventValue_Int32); ok {
-				parseSocketType(typeField, uint64(typeVal.Int32))
+				parseSocketType(typeField, typeVal.Int32)
 			}
 		}
 	case Access:
 		if modeField := GetFieldValue(data, "mode"); modeField != nil {
 			if modeVal, ok := modeField.Value.(*pb.EventValue_Int32); ok {
-				parseAccessMode(modeField, uint64(modeVal.Int32))
+				parseAccessMode(modeField, modeVal.Int32)
 			}
 		}
 	case Faccessat:
 		if modeField := GetFieldValue(data, "mode"); modeField != nil {
 			if modeVal, ok := modeField.Value.(*pb.EventValue_Int32); ok {
-				parseAccessMode(modeField, uint64(modeVal.Int32))
+				parseAccessMode(modeField, modeVal.Int32)
 			}
 		}
 		if flagsField := GetFieldValue(data, "flags"); flagsField != nil {
 			if flagsVal, ok := flagsField.Value.(*pb.EventValue_Int32); ok {
-				parseFaccessatFlag(flagsField, uint64(flagsVal.Int32))
+				parseFaccessatFlag(flagsField, flagsVal.Int32)
 			}
 		}
 	case Execveat:
 		if flagsField := GetFieldValue(data, "flags"); flagsField != nil {
 			if flagsVal, ok := flagsField.Value.(*pb.EventValue_Int32); ok {
-				parseExecveatFlag(flagsField, uint64(flagsVal.Int32))
+				parseExecveatFlag(flagsField, flagsVal.Int32)
 			}
 		}
 	case Open, Openat, SecurityFileOpen:
 		if flagsField := GetFieldValue(data, "flags"); flagsField != nil {
 			if flagsVal, ok := flagsField.Value.(*pb.EventValue_Int32); ok {
-				parseOpenFlagArgument(flagsField, uint64(flagsVal.Int32))
+				parseOpenFlagArgument(flagsField, flagsVal.Int32)
 			}
 		}
 	case Mknod, Mknodat, SecurityInodeMknod, Chmod, Fchmod, Fchmodat, ChmodCommon:
@@ -177,7 +177,7 @@ func ParseDataFields(data []*pb.EventValue, eventID int) error {
 		if evtID == Fchmodat {
 			if flagsField := GetFieldValue(data, "flags"); flagsField != nil {
 				if flagsVal, ok := flagsField.Value.(*pb.EventValue_Int32); ok {
-					parseFchmodatFlag(flagsField, uint64(flagsVal.Int32))
+					parseFchmodatFlag(flagsField, flagsVal.Int32)
 				}
 			}
 		}
@@ -190,7 +190,7 @@ func ParseDataFields(data []*pb.EventValue, eventID int) error {
 	case Bpf, SecurityBPF:
 		if cmdField := GetFieldValue(data, "cmd"); cmdField != nil {
 			if cmdVal, ok := cmdField.Value.(*pb.EventValue_Int32); ok {
-				parseBPFCmd(cmdField, uint64(cmdVal.Int32))
+				parseBPFCmd(cmdField, cmdVal.Int32)
 			}
 		}
 	case SecurityKernelReadFile, SecurityKernelPostReadFile:
@@ -216,18 +216,18 @@ func ParseDataFields(data []*pb.EventValue, eventID int) error {
 	case SecuritySocketSetsockopt, Setsockopt, Getsockopt:
 		if levelField := GetFieldValue(data, "level"); levelField != nil {
 			if levelVal, ok := levelField.Value.(*pb.EventValue_Int32); ok {
-				parseSocketLevel(levelField, uint64(levelVal.Int32))
+				parseSocketLevel(levelField, levelVal.Int32)
 			}
 		}
 		if optionNameField := GetFieldValue(data, "optname"); optionNameField != nil {
 			if optVal, ok := optionNameField.Value.(*pb.EventValue_Int32); ok {
-				parseGetSocketOption(optionNameField, uint64(optVal.Int32), ID(eventID))
+				parseGetSocketOption(optionNameField, optVal.Int32, ID(eventID))
 			}
 		}
 	case BpfAttach:
 		if progTypeField := GetFieldValue(data, "prog_type"); progTypeField != nil {
 			if progTypeVal, ok := progTypeField.Value.(*pb.EventValue_Int32); ok {
-				parseBPFProgType(progTypeField, uint64(progTypeVal.Int32))
+				parseBPFProgType(progTypeField, progTypeVal.Int32)
 			}
 		}
 		if helpersField := GetFieldValue(data, "prog_helpers"); helpersField != nil {
@@ -243,7 +243,7 @@ func ParseDataFields(data []*pb.EventValue, eventID int) error {
 	case SecurityBpfProg:
 		if progTypeField := GetFieldValue(data, "type"); progTypeField != nil {
 			if progTypeVal, ok := progTypeField.Value.(*pb.EventValue_Int32); ok {
-				parseBPFProgType(progTypeField, uint64(progTypeVal.Int32))
+				parseBPFProgType(progTypeField, progTypeVal.Int32)
 			}
 		}
 		if helpersField := GetFieldValue(data, "helpers"); helpersField != nil {
@@ -271,7 +271,7 @@ func ParseDataFields(data []*pb.EventValue, eventID int) error {
 	case Setns:
 		if nstypeField := GetFieldValue(data, "nstype"); nstypeField != nil {
 			if nstypeVal, ok := nstypeField.Value.(*pb.EventValue_Int32); ok {
-				parseNamespaceType(nstypeField, uint64(nstypeVal.Int32))
+				parseNamespaceType(nstypeField, nstypeVal.Int32)
 			}
 		}
 	}
@@ -316,7 +316,7 @@ func ParseDataFieldsFDs(data []*pb.EventValue, timestamp uint64, hostPID, hostTI
 
 	if dirfdField := GetFieldValue(data, "dirfd"); dirfdField != nil {
 		if dirfdVal, ok := dirfdField.Value.(*pb.EventValue_Int32); ok {
-			parseDirfdAt(dirfdField, uint64(dirfdVal.Int32))
+			parseDirfdAt(dirfdField, dirfdVal.Int32)
 		}
 	}
 
