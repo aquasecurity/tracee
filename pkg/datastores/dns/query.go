@@ -36,7 +36,7 @@ func (nc *DNSCache) addNodeChildrenToQueryResult(node *dnsNode, query *cacheQuer
 		return
 	}
 	for _, child := range node.next.ItemsMutable() {
-		if queryTime.After(node.expiredAfter) {
+		if queryTime.After(child.expiredAfter) {
 			// skip expired item
 			continue
 		}
@@ -60,7 +60,7 @@ func (nc *DNSCache) addNodeParentsToQueryResult(node *dnsNode, query *cacheQuery
 		_, _ = nc.queryRoots.Get(node.value)
 	}
 	for _, parent := range node.parents.ItemsMutable() {
-		if queryTime.After(node.expiredAfter) {
+		if queryTime.After(parent.expiredAfter) {
 			// skip expired item
 			continue
 		}

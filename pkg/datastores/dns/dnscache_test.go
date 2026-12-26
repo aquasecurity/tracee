@@ -169,3 +169,44 @@ func wrapWait(wg *sync.WaitGroup) <-chan struct{} {
 	}()
 	return out
 }
+
+func TestDnsCacheSkipsExpiredRelatives(t *testing.T) {
+	dnsCache, err := dns.New(dns.Config{
+		Enable:    true,
+		CacheSize: 100,
+	})
+	require.NoError(t, err)
+
+	// the CNAME record (TTL 1s) is already expired, the A record (TTL 300s) is not
+	evt := trace.Event{
+		Timestamp: int(time.Now().Add(-10 * time.Second).UnixNano()),
+		Args: []trace.Argument{
+			{
+				ArgMeta: trace.ArgMeta{Name: "proto_dns"},
+				Value: trace.ProtoDNS{
+					QR: 1,
+					Questions: []trace.ProtoDNSQuestion{
+						{Name: "www.example.com", Type: "A", Class: "IN"},
+					},
+					Answers: []trace.ProtoDNSResourceRecord{
+						{Name: "www.example.com", Type: "CNAME", Class: "IN", TTL: 1, CNAME: "cdn.example.net"},
+						{Name: "cdn.example.net", Type: "A", Class: "IN", TTL: 300, IP: "192.0.2.10"},
+					},
+				},
+			},
+		},
+	}
+	require.NoError(t, dnsCache.Add(&evt))
+
+	// expired child must not be returned (nor anything below it)
+	res, err := dnsCache.Get("www.example.com")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"www.example.com"}, res.DNSResults())
+	assert.Empty(t, res.IPResults())
+
+	// expired parent must not be returned (nor anything above it)
+	res, err = dnsCache.Get("192.0.2.10")
+	require.NoError(t, err)
+	assert.Empty(t, res.DNSResults())
+	assert.Equal(t, []string{"192.0.2.10"}, res.IPResults())
+}
