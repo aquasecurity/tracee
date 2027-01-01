@@ -20,9 +20,9 @@ func GetMEMAmountInMBs() int {
 
 	var value int
 	for scanner.Scan() {
-		line := strings.Split(scanner.Text(), ":")
-		if strings.Contains(line[0], "MemTotal") {
-			_, _ = fmt.Sscanf(line[1], "%d kB", &value)
+		key, val, ok := strings.Cut(scanner.Text(), ":")
+		if ok && strings.Contains(key, "MemTotal") {
+			_, _ = fmt.Sscanf(val, "%d kB", &value)
 			return value / 1024
 		}
 	}
