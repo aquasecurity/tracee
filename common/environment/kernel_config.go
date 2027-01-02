@@ -268,20 +268,29 @@ func (k *KernelConfig) initKernelConfig(configFilePath string) error {
 
 // readConfigFromBootConfigRelease prepares io.Reader (/boot/config-$(uname -r)) for readConfigFromScanner
 func (k *KernelConfig) readConfigFromBootConfigRelease(filePath string) error {
-	file, _ := os.Open(filePath) // already checked
+	file, err := os.Open(filePath)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = file.Close() }()
 	k.readConfigFromScanner(file)
-	_ = file.Close()
 
 	return nil
 }
 
 // readConfigFromProcConfigGZ prepares gziped io.Reader (/proc/config.gz) for readConfigFromScanner
 func (k *KernelConfig) readConfigFromProcConfigGZ(filePath string) error {
-	file, _ := os.Open(filePath) // already checked
-	zreader, _ := gzip.NewReader(file)
+	file, err := os.Open(filePath)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = file.Close() }()
+	zreader, err := gzip.NewReader(file)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = zreader.Close() }()
 	k.readConfigFromScanner(zreader)
-	_ = zreader.Close()
-	_ = file.Close()
 
 	return nil
 }
